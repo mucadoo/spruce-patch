@@ -381,9 +381,10 @@ def _start_save_backup():
     [System.IO.File]::WriteAllText($main, $text)
 }
 
-# The RetroAchievements mode row loses "Manual". A card left on Manual did nothing with the
-# Username and Password rows, which is what Off does now, so Manual becomes Disabled (Off).
-# The row offers Disabled, Casual and Hardcore.
+# The RetroAchievements rows of the spruce settings. "RetroAchievements" (True or False) is new:
+# False leaves each emulator's own RetroAchievements settings alone, True writes the login and
+# the mode into them when a game starts. The mode row keeps Casual and Hardcore only. A card that
+# had a mode of Casual, Softcore or Hardcore gets True, any other (Manual, Disabled) gets False.
 function Update-RetroAchievementsMode([string]$Card, [string]$BackupDir) {
     $cfg = Join-Path $Card 'Saves\spruce\spruce-config.json'
     if (-not (Test-Path -LiteralPath $cfg)) { return }
@@ -391,18 +392,34 @@ function Update-RetroAchievementsMode([string]$Card, [string]$BackupDir) {
     $section = $text.IndexOf('"RetroAchievements Settings"')
     if ($section -lt 0) { return }
     $match = [regex]::Match($text.Substring($section), '"modeToggle"\s*:\s*\{[^{}]*\}')
-    if (-not $match.Success -or -not $match.Value.Contains('"Manual"')) { return }
+    if (-not $match.Success) { return }
+    $at = $section + $match.Index
+    if ($text.Substring($section, $match.Index).Contains('"raEnabled"')) { return }
+
     $block = $match.Value
-    $block = [regex]::Replace($block, '"Manual",\s*', '')
-    $block = [regex]::Replace($block, '("selected"\s*:\s*)"Manual"', '$1"Disabled"')
-    $new = $text.Substring(0, $section + $match.Index) + $block + $text.Substring($section + $match.Index + $match.Length)
+    $old = [regex]::Match($block, '"selected"\s*:\s*"([^"]*)"').Groups[1].Value
+    $enabled = 'False'
+    if ($old -in @('Casual', 'Softcore', 'Hardcore')) { $enabled = 'True' }
+    $mode = 'Casual'
+    if ($old -eq 'Hardcore') { $mode = 'Hardcore' }
+
+    $lineStart = $text.LastIndexOf("`n", $at) + 1
+    $indent = $text.Substring($lineStart, $at - $lineStart)
+    if ($indent.Trim().Length -ne 0) { return }
+
+    $options = "`"options`": [`n$indent        `"Casual`",`n$indent        `"Hardcore`"`n$indent    ]"
+    $block = [regex]::Replace($block, '"options"\s*:\s*\[[^\]]*\]', $options.Replace('$', '$$'))
+    $block = [regex]::Replace($block, '("selected"\s*:\s*)"[^"]*"', ('${1}"' + $mode + '"'))
+    $row = "`"raEnabled`": {`n$indent    `"display`": `"RetroAchievements`",`n$indent    `"description`": `"Off leaves the emulators' own RetroAchievements settings alone. On writes the login below, and the mode, into them when a game starts`",`n$indent    `"options`": [`n$indent        `"True`",`n$indent        `"False`"`n$indent    ],`n$indent    `"selected`": `"$enabled`"`n$indent},`n$indent"
+
+    $new = $text.Substring(0, $at) + $row + $block + $text.Substring($at + $match.Length)
     $saved = Join-Path $BackupDir 'Saves\spruce\spruce-config.json'
     if (-not (Test-Path -LiteralPath $saved)) {
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $saved) | Out-Null
         Copy-Item -LiteralPath $cfg -Destination $saved -Force
     }
     [System.IO.File]::WriteAllText($cfg, $new, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host 'RetroAchievements mode no longer has Manual (a card on Manual is now Off).'
+    Write-Host "RetroAchievements is now $enabled and the mode $mode in the spruce settings."
 }
 
 Write-Step 'Copying files...'

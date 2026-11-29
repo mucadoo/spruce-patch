@@ -58,9 +58,10 @@ prepare_ra_config() {
 	fi
 
 	# Set up RetroAchievements based on spruceUI config
-	rac_mode="$(get_config_value '.menuOptions."RetroAchievements Settings".modeToggle.selected' "Disabled")"
-	# Manual is gone from the menu. A card still on it is the same as Disabled (Off).
-	[ "$rac_mode" = "Manual" ] && rac_mode="Disabled"
+	rac_mode="$(get_config_value '.menuOptions."RetroAchievements Settings".modeToggle.selected' "Manual")"
+	# The RetroAchievements row decides whether spruce touches the emulator's settings at all: Off
+	# (or a card from before the row, still on Manual or Disabled) leaves them to the emulator's menu.
+	[ "$(get_config_value '.menuOptions."RetroAchievements Settings".raEnabled.selected' "False")" = "True" ] || rac_mode="Manual"
 	rac_user="$(get_config_value '.menuOptions."RetroAchievements Settings".username.selected' "")"
 	rac_pass="$(get_config_value '.menuOptions."RetroAchievements Settings".password.selected' "")"
 	rac_user_raw="$rac_user"
@@ -73,7 +74,7 @@ prepare_ra_config() {
 
 	# RetroArch keeps a login token for the user who last signed in, and a token for another
 	# user is refused. When the user changes in the spruce settings, drop the old token.
-	if [ "$rac_mode" != "Disabled" ] && [ -n "$rac_user_raw" ] && [ "$rac_user_raw" != "$cfg_user" ]; then
+	if [ "$rac_mode" != "Manual" ] && [ "$rac_mode" != "Disabled" ] && [ -n "$rac_user_raw" ] && [ "$rac_user_raw" != "$cfg_user" ]; then
 		log_message "Cheevos user changed, clearing the saved token" -v
 		TMP_CFG="$(mktemp)"
 		if sed -e "s|^cheevos_token.*|cheevos_token = \"\"|" "$PLATFORM_CFG" > "$TMP_CFG"; then
@@ -87,18 +88,14 @@ prepare_ra_config() {
 	rac_pass=$(printf '%s' "$rac_pass" | sed 's/[\\&|]/\\&/g')
 
 	log_message "Cheevos mode is $rac_mode" -v
-	RA_MODE_FILE="${RA_MODE_FILE:-/mnt/SDCARD/Saves/spruce/ra_mode_last}"
 	case "$rac_mode" in
 		"Disabled")
-			# Off: RetroArch's own RetroAchievements settings can be set by hand in its menu, so they
-			# are only switched off once, when the mode has just been changed to Off.
-			if [ "$(cat "$RA_MODE_FILE" 2>/dev/null)" != "Disabled" ]; then
-				TMP_CFG="$(mktemp)"
-				if sed -e "s|^cheevos_enable.*|cheevos_enable = \"false\"|" "$PLATFORM_CFG" > "$TMP_CFG"; then
-					mv "$TMP_CFG" "$PLATFORM_CFG"
-				else
-					rm -f "$TMP_CFG"
-				fi
+			# disable cheevos but leave everything else alone
+			TMP_CFG="$(mktemp)"
+			if sed -e "s|^cheevos_enable.*|cheevos_enable = \"false\"|" "$PLATFORM_CFG" > "$TMP_CFG"; then
+				mv "$TMP_CFG" "$PLATFORM_CFG"
+			else
+				rm -f "$TMP_CFG"
 			fi
 			;;
 		"Casual"|"Softcore")
@@ -128,8 +125,6 @@ prepare_ra_config() {
 			fi
 			;;
 	esac
-
-	printf '%s' "$rac_mode" > "$RA_MODE_FILE" 2>/dev/null
 
 	# The proxy cannot validate a hardcore run. Enabling it already drops the
 	# mode to Casual (networkServiceToggle.sh); this covers Hardcore chosen after.
@@ -567,7 +562,10 @@ stash_architecture_dependent_states() {
 backup_rac_creds_to_spruce_cfg() {
 
 	# if spruce setting for RAC mode is auto or disabled, do nothing.
-	rac_mode="$(get_config_value '.menuOptions."RetroAchievements Settings".modeToggle.selected' "Disabled")"
+	rac_mode="$(get_config_value '.menuOptions."RetroAchievements Settings".modeToggle.selected' "Manual")"
+	# The RetroAchievements row decides whether spruce touches the emulator's settings at all: Off
+	# (or a card from before the row, still on Manual or Disabled) leaves them to the emulator's menu.
+	[ "$(get_config_value '.menuOptions."RetroAchievements Settings".raEnabled.selected' "False")" = "True" ] || rac_mode="Manual"
 	case "$rac_mode" in
 		"Casual"|"Softcore"|"Hardcore") ;;
 		*) return ;;

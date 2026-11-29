@@ -62,11 +62,14 @@ handle_network_services() {
 
 	##### RAC Check #####
 	# Runs before prepare_ra_config applies the spruce setting, so read that setting;
-	# Off (and a card still on Manual) leaves RetroArch's own per-platform cfg in charge, so a
-	# RetroAchievements login set by hand in RetroArch's menu still gets its wifi
-	rac_mode="$(get_config_value '.menuOptions."RetroAchievements Settings".modeToggle.selected' "Disabled")"
+	# Off leaves RetroArch's own per-platform cfg in charge
+	rac_mode="$(get_config_value '.menuOptions."RetroAchievements Settings".modeToggle.selected' "Manual")"
+	# The RetroAchievements row decides whether spruce touches the emulator's settings at all: Off
+	# (or a card from before the row, still on Manual or Disabled) leaves them to the emulator's menu.
+	[ "$(get_config_value '.menuOptions."RetroAchievements Settings".raEnabled.selected' "False")" = "True" ] || rac_mode="Manual"
 	case "$rac_mode" in
 		Casual|Softcore|Hardcore) cheevos_wanted=true ;;
+		Disabled)          cheevos_wanted=false ;;
 		*)
 			cheevos_wanted=false
 			grep -q 'cheevos_enable = "true"' "$(platform_path "/mnt/SDCARD/Saves/ra-configs/retroarch-%s.cfg")" 2>/dev/null && cheevos_wanted=true
