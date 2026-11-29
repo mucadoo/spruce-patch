@@ -15,6 +15,7 @@ The patched spruce files stay under the [spruceOS license](https://creativecommo
 - **Keep library offline** watches the whole library, or only the platforms you choose. When you turn it on, you can cache the games already in that folder, or only games you add later. [How the watch works](docs/keep-library-offline.md).
 - **Cached Games** shows each game's own icon.
 - **RetroAchievements** sits on the main settings list, under that name.
+- **RetroAchievements mode** has Disabled, Casual and Hardcore. Manual is gone: the Username and Password in the spruce settings are always the login RetroArch uses (Disabled aside), written to RetroArch's config when a game starts. A login made inside RetroArch's menu is copied back to the settings after the game. When the username changes, RetroArch's saved login token for the old user is cleared so the new login is accepted. An empty username or password in the settings leaves RetroArch's own login alone. A card that was on Manual is set to Casual by the installer (the old spruce-config.json is kept in the backup folder). Hardcore still drops to Casual while the offline proxy is on.
 - Cached achievement images are served again. Stock spruce turned image serving off, which left icons and badges blank.
 
 **Handheld picture**

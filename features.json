@@ -2,7 +2,7 @@
   {
     "id": "retroachievements",
     "name": "RetroAchievements offline cache",
-    "description": "Cache games for offline play, watch new games, and show each game's own icon."
+    "description": "Cache games for offline play, watch new games, show each game's own icon, and use the login from the spruce settings."
   },
   {
     "id": "bezels",
