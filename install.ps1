@@ -381,9 +381,9 @@ def _start_save_backup():
     [System.IO.File]::WriteAllText($main, $text)
 }
 
-# The RetroAchievements mode row loses "Manual". Spruce only used the Username and Password
-# rows in the other modes, so on a card left on Manual they did nothing. A card on Manual
-# becomes Casual, and the row offers Disabled, Casual and Hardcore.
+# The RetroAchievements mode row loses "Manual". A card left on Manual did nothing with the
+# Username and Password rows, which is what Off does now, so Manual becomes Disabled (Off).
+# The row offers Disabled, Casual and Hardcore.
 function Update-RetroAchievementsMode([string]$Card, [string]$BackupDir) {
     $cfg = Join-Path $Card 'Saves\spruce\spruce-config.json'
     if (-not (Test-Path -LiteralPath $cfg)) { return }
@@ -394,7 +394,7 @@ function Update-RetroAchievementsMode([string]$Card, [string]$BackupDir) {
     if (-not $match.Success -or -not $match.Value.Contains('"Manual"')) { return }
     $block = $match.Value
     $block = [regex]::Replace($block, '"Manual",\s*', '')
-    $block = [regex]::Replace($block, '("selected"\s*:\s*)"Manual"', '$1"Casual"')
+    $block = [regex]::Replace($block, '("selected"\s*:\s*)"Manual"', '$1"Disabled"')
     $new = $text.Substring(0, $section + $match.Index) + $block + $text.Substring($section + $match.Index + $match.Length)
     $saved = Join-Path $BackupDir 'Saves\spruce\spruce-config.json'
     if (-not (Test-Path -LiteralPath $saved)) {
@@ -402,7 +402,7 @@ function Update-RetroAchievementsMode([string]$Card, [string]$BackupDir) {
         Copy-Item -LiteralPath $cfg -Destination $saved -Force
     }
     [System.IO.File]::WriteAllText($cfg, $new, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host 'RetroAchievements mode no longer has Manual (a card on Manual is now on Casual).'
+    Write-Host 'RetroAchievements mode no longer has Manual (a card on Manual is now Off).'
 }
 
 Write-Step 'Copying files...'
