@@ -422,6 +422,56 @@ function Update-RetroAchievementsMode([string]$Card, [string]$BackupDir) {
     Write-Host "RetroAchievements is now $enabled and the mode $mode in the spruce settings."
 }
 
+# The E-Reader dictionaries are StarDict archives from the wiktionary_stardict release. They are too large
+# to ship in the patch, so each language is downloaded here and its StarDict files are kept on the card.
+function Install-EreaderDictionaries([string]$Card) {
+    $release = 'https://github.com/xxyzz/wiktionary_stardict/releases/download/20261128'
+    $dictDir = Join-Path $Card 'App\PixelReader\resources\dictionary'
+    $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+    if (-not (Test-Path -LiteralPath $tar)) {
+        throw 'Windows tar.exe was not found. Windows 10 (version 1803) or later is needed to unpack the E-Reader dictionaries.'
+    }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $ProgressPreference = 'SilentlyContinue'
+    $languages = [ordered]@{
+        'english'    = 'en-en'
+        'french'     = 'fr-en'
+        'portuguese' = 'pt-en'
+        'spanish'    = 'es-en'
+        'italian'    = 'it-en'
+        'german'     = 'de-en'
+        'russian'    = 'ru-en'
+    }
+    foreach ($lang in $languages.Keys) {
+        $pair = $languages[$lang]
+        $target = Join-Path $dictDir $lang
+        if (Test-Path -LiteralPath (Join-Path $target "$pair.idx")) {
+            Write-Host "The $lang dictionary is already on the card."
+            continue
+        }
+        Write-Step "Downloading the $lang dictionary ($pair)..."
+        $work = Join-Path ([System.IO.Path]::GetTempPath()) ('spruce-dict-' + [guid]::NewGuid().ToString())
+        New-Item -ItemType Directory -Force -Path $work | Out-Null
+        try {
+            $archive = Join-Path $work "$pair.tar.zst"
+            Invoke-WebRequest -Uri "$release/$pair.tar.zst" -OutFile $archive -UseBasicParsing
+            & $tar -xf $archive -C $work
+            if ($LASTEXITCODE -ne 0) { throw "Could not unpack the $lang dictionary." }
+            New-Item -ItemType Directory -Force -Path $target | Out-Null
+            foreach ($ext in '.ifo', '.idx', '.dict.dz', '.syn') {
+                $file = Join-Path $work "$pair$ext"
+                if (Test-Path -LiteralPath $file) { Copy-Item -LiteralPath $file -Destination $target -Force }
+            }
+        } finally {
+            Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+    # The text dictionaries of earlier patches are not used any more.
+    foreach ($old in 'english.txt', 'french.txt', 'portuguese.txt', 'spanish.txt', 'italian.txt', 'german.txt', 'russian.txt', 'LICENSE.txt') {
+        Remove-Item -LiteralPath (Join-Path $dictDir $old) -Force -ErrorAction SilentlyContinue
+    }
+}
+
 Write-Step 'Copying files...'
 foreach ($f in $files) {
     $target = Join-Path $card $f.Rel
@@ -429,6 +479,9 @@ foreach ($f in $files) {
     Copy-Item -LiteralPath $f.Source -Destination $target -Force
 }
 
+if (@($selected | Where-Object { $_.id -eq 'ereader' }).Count -gt 0) {
+    Install-EreaderDictionaries $card
+}
 if (@($selected | Where-Object { $_.id -eq 'retroachievements' }).Count -gt 0) {
     Update-RetroAchievementsMode $card $backupDir
 }

@@ -1,11 +1,16 @@
-French, Portuguese, Spanish, Italian, German and Russian dictionaries (french.txt, portuguese.txt, spanish.txt, italian.txt, german.txt, russian.txt)
+English, French, Portuguese, Spanish, Italian, German and Russian dictionaries (StarDict format)
 
-These files are derived from the English Wiktionary (https://en.wiktionary.org),
-as extracted by wiktextract and published by Kaikki (https://kaikki.org).
-For each word they keep a short English gloss for up to three readings.
+The dictionaries are not stored in this repository. They are the StarDict files
+published in the wiktionary_stardict release 20261128
+(https://github.com/xxyzz/wiktionary_stardict/releases/tag/20261128), built by
+xxyzz (https://github.com/xxyzz/wiktionary_stardict) from the English Wiktionary
+(https://en.wiktionary.org). The build uses data extracted by wiktextract
+(https://github.com/tatuylonen/wiktextract) and published by Kaikki
+(https://kaikki.org). The English dictionary is English Wiktionary's English
+entries; the other dictionaries are the English Wiktionary's entries for each
+language, with English meanings.
 
 Wiktionary text is available under the Creative Commons Attribution-ShareAlike
 4.0 License (https://creativecommons.org/licenses/by-sa/4.0/) and the GNU Free
 Documentation License. The contributors are listed in the page histories on
-Wiktionary. These files were shortened and reformatted, and are shared under the
-same CC BY-SA 4.0 terms.
+Wiktionary. The wiktionary_stardict repository is under the GPL-3.0 license.
