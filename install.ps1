@@ -439,8 +439,6 @@ function Install-EreaderDictionaries([string]$Card) {
         'portuguese' = 'pt-en'
         'spanish'    = 'es-en'
         'italian'    = 'it-en'
-        'german'     = 'de-en'
-        'russian'    = 'ru-en'
     }
     foreach ($lang in $languages.Keys) {
         $pair = $languages[$lang]

@@ -1,4 +1,4 @@
-English, French, Portuguese, Spanish, Italian, German and Russian dictionaries (StarDict format)
+English, French, Portuguese, Spanish and Italian dictionaries (StarDict format)
 
 The dictionaries are not stored in this repository. They are the StarDict files
 published in the wiktionary_stardict release 20261128
