@@ -43,6 +43,8 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
 
     # Stock Flip values from devices/miyoo/flip/flip-system.json.
     DEFAULT_DISPLAY = {"backlight": 10, "brightness": 7, "contrast": 10, "saturation": 14, "hue": 10}
+    # Middle ground between Default and Dimmest.
+    DIM_DISPLAY = {"backlight": 4, "brightness": 7, "contrast": 6}
     # Lowest lamp step that stays lit, with brightness 8 and contrast 2.
     DIMMEST_DISPLAY = {"backlight": 0, "brightness": 8, "contrast": 2}
 
@@ -73,6 +75,10 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
     def apply_default_display(self, input: ControllerInput):
         if ControllerInput.A == input:
             self._apply_display(self.DEFAULT_DISPLAY)
+
+    def apply_dim_display(self, input: ControllerInput):
+        if ControllerInput.A == input:
+            self._apply_display(self.DIM_DISPLAY)
 
     def apply_dimmest_display(self, input: ControllerInput):
         if ControllerInput.A == input:
@@ -109,6 +115,17 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
                         description="Backlight 10, brightness 7, contrast 10, saturation 14, hue 10",
                         icon=None,
                         value=self.apply_default_display
+                    )
+            )
+        option_list.append(
+                GridOrListEntry(
+                        primary_text="Dim",
+                        value_text=None,
+                        image_path=None,
+                        image_path_selected=None,
+                        description="Middle ground: backlight 4, brightness 7, contrast 6. Saturation and hue stay as they are.",
+                        icon=None,
+                        value=self.apply_dim_display
                     )
             )
         option_list.append(

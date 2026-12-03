@@ -304,6 +304,26 @@ function Move-DisplaySettingsToRoot([string]$Card) {
     $nl = "`n"
     if ($basic.Contains("`r`n")) { $nl = "`r`n" }
 
+    $displayEntry = @"
+        display_entry = GridOrListEntry(
+                        primary_text=Language.display_settings(),
+                        value_text=None,
+                        image_path=None,
+                        image_path_selected=None,
+                        description=None,
+                        icon=None,
+                        value=self.launch_display
+                    )
+        backlight_at = next((i for i, entry in enumerate(option_list) if entry.primary_text == Language.backlight()), None)
+        if backlight_at is not None:
+            option_list[backlight_at] = display_entry
+        else:
+            display_at = next((i for i, entry in enumerate(option_list) if entry.primary_text == Language.additional_settings()), len(option_list))
+            option_list.insert(display_at, display_entry)
+        return option_list
+"@
+    $displayEntry = ($displayEntry -replace "`r?`n", $nl).TrimEnd()
+
     if (-not $basic.Contains('DisplaySettingsMenu')) {
         $import = 'from menus.settings.about_menu import AboutMenu'
         $method = '    def launch_about(self,input):'
@@ -317,22 +337,14 @@ function Move-DisplaySettingsToRoot([string]$Card) {
         $basic = $basic.Replace($method, '    def launch_display(self,input):' + $nl +
             '        if(ControllerInput.A == input):' + $nl +
             '            DisplaySettingsMenu().show_menu()' + $nl + $nl + $method)
-        $add = @"
-        display_at = next((i for i, entry in enumerate(option_list) if entry.primary_text == Language.additional_settings()), len(option_list))
-        option_list.insert(display_at, GridOrListEntry(
-                        primary_text=Language.display_settings(),
-                        value_text=None,
-                        image_path=None,
-                        image_path_selected=None,
-                        description=None,
-                        icon=None,
-                        value=self.launch_display
-                    ))
-        return option_list
-"@
-        $add = ($add -replace "`r?`n", $nl).TrimEnd()
-        $basic = $basic.Replace($ret, $add)
+        $basic = $basic.Replace($ret, $displayEntry)
         [System.IO.File]::WriteAllText($basicPath, $basic)
+    } elseif (-not $basic.Contains('backlight_at')) {
+        $oldBlock = '(?s)        display_at = next\(\(i for i, entry in enumerate\(option_list\) if entry\.primary_text == Language\.additional_settings\(\)\), len\(option_list\)\).*?        return option_list'
+        $newBasic = [regex]::Replace($basic, $oldBlock, $displayEntry.Replace('$', '$$'), 1)
+        if ($newBasic -ne $basic) {
+            [System.IO.File]::WriteAllText($basicPath, $newBasic)
+        }
     }
 
     if ($extra.Contains('# Only show display settings')) {
