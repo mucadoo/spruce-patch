@@ -393,6 +393,42 @@ def _start_save_backup():
     [System.IO.File]::WriteAllText($main, $text)
 }
 
+function Enable-NightLight([string]$Card) {
+    $main = Join-Path $Card 'App\PyUI\main-ui\mainui.py'
+    $script = Join-Path $Card 'App\NightLight\night_light.sh'
+    if (-not (Test-Path -LiteralPath $main) -or -not (Test-Path -LiteralPath $script)) { return }
+    $text = [System.IO.File]::ReadAllText($main)
+    if ($text.Contains('def _start_night_light(')) { return }
+    $call = "    audio_route_thread.start()"
+    if (-not $text.Contains($call)) { return }
+    $nl = "`n"
+    if ($text.Contains("`r`n")) { $nl = "`r`n" }
+    $text = $text.Replace($call, "$call$nl    _start_night_light()")
+    $fn = @"
+
+def _start_night_light():
+    """Start the night light timer. It keeps running after a game launches."""
+    script = "/mnt/SDCARD/App/NightLight/night_light.sh"
+    if not os.path.isfile(script):
+        return
+    import subprocess
+    try:
+        subprocess.Popen(
+            ["/bin/sh", script],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError:
+        pass
+
+"@
+    $fn = $fn -replace "`r`n", $nl
+    $text = $text.Replace("def start_background_threads():", "$fn" + "def start_background_threads():")
+    [System.IO.File]::WriteAllText($main, $text)
+}
+
 # The RetroAchievements rows of the spruce settings. "RetroAchievements" (True or False) is new:
 # False leaves each emulator's own RetroAchievements settings alone, True writes the login and
 # the mode into them when a game starts. The mode row keeps Casual and Hardcore only. A card that
@@ -548,6 +584,7 @@ if (@($selected | Where-Object { $_.id -eq 'hotkeys' }).Count -gt 0) {
 }
 if (@($selected | Where-Object { $_.id -eq 'display' }).Count -gt 0) {
     Move-DisplaySettingsToRoot $card
+    Enable-NightLight $card
 }
 Hide-BootMenuFromGames $card
 

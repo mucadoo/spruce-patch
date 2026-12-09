@@ -1,4 +1,7 @@
 
+import os
+import subprocess
+
 from controller.controller_inputs import ControllerInput
 from devices.device import Device
 from menus.settings import settings_menu
@@ -10,7 +13,54 @@ from menus.language.language import Language
 class DisplaySettingsMenu(settings_menu.SettingsMenu):
     def __init__(self):
         super().__init__()
-    
+        self._night_script = "/mnt/SDCARD/App/NightLight/night_light.py"
+
+    def _night_python(self):
+        for path in (
+            "/mnt/SDCARD/spruce/flip/bin/python3.10",
+            "/mnt/SDCARD/spruce/bin64/python/bin/python3",
+            "/mnt/SDCARD/spruce/bin/python/bin/python3",
+        ):
+            if os.path.isfile(path):
+                return path
+        return "python3"
+
+    def _night_run(self, *args):
+        if not os.path.isfile(self._night_script):
+            return ""
+        try:
+            out = subprocess.check_output(
+                [self._night_python(), self._night_script, *args],
+                stderr=subprocess.DEVNULL,
+                text=True,
+                timeout=5,
+            )
+            return (out or "").strip().splitlines()[-1] if out else ""
+        except (OSError, subprocess.SubprocessError):
+            return ""
+
+    def night_light_adjust(self, input: ControllerInput):
+        if input in (
+            ControllerInput.DPAD_LEFT,
+            ControllerInput.DPAD_RIGHT,
+            ControllerInput.L1,
+            ControllerInput.R1,
+            ControllerInput.A,
+        ):
+            self._night_run("cycle")
+
+    def night_start_adjust(self, input: ControllerInput):
+        if input in (ControllerInput.DPAD_LEFT, ControllerInput.L1):
+            self._night_run("start", "-")
+        elif input in (ControllerInput.DPAD_RIGHT, ControllerInput.R1):
+            self._night_run("start", "+")
+
+    def night_end_adjust(self, input: ControllerInput):
+        if input in (ControllerInput.DPAD_LEFT, ControllerInput.L1):
+            self._night_run("end", "-")
+        elif input in (ControllerInput.DPAD_RIGHT, ControllerInput.R1):
+            self._night_run("end", "+")
+
     def brightness_adjust(self, input: ControllerInput):
         if(ControllerInput.DPAD_LEFT == input or ControllerInput.L1 == input):
             Device.get_device().lower_brightness()
@@ -139,6 +189,44 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
                         value=self.apply_dimmest_display
                     )
             )
+
+        if os.path.isfile(self._night_script):
+            night_status = self._night_run("status") or "Auto"
+            night_mode = (self._night_run("mode") or "auto").lower()
+            option_list.append(
+                    GridOrListEntry(
+                            primary_text="Night light",
+                            value_text="<    " + night_status + "    >",
+                            image_path=None,
+                            image_path_selected=None,
+                            description="Warmer hue after dark. Auto follows the clock (set the timezone in Settings).",
+                            icon=None,
+                            value=self.night_light_adjust
+                        )
+                )
+            if night_mode == "auto":
+                option_list.append(
+                        GridOrListEntry(
+                                primary_text="Night starts",
+                                value_text="<    " + (self._night_run("start_hour") or "19:00") + "    >",
+                                image_path=None,
+                                image_path_selected=None,
+                                description="Hour when Auto turns night light on (device clock).",
+                                icon=None,
+                                value=self.night_start_adjust
+                            )
+                    )
+                option_list.append(
+                        GridOrListEntry(
+                                primary_text="Night ends",
+                                value_text="<    " + (self._night_run("end_hour") or "07:00") + "    >",
+                                image_path=None,
+                                image_path_selected=None,
+                                description="Hour when Auto turns night light off (device clock).",
+                                icon=None,
+                                value=self.night_end_adjust
+                            )
+                    )
 
         option_list.append(
                 GridOrListEntry(

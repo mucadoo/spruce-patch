@@ -65,10 +65,13 @@ Nintendo DS and DSi stay off the games menu when the only file in the folder is 
 
 **Display presets**
 
-**Display settings** is a row in the top Settings menu, above Additional settings. It starts with two presets. Press A on one to apply it. The sliders underneath update to match.
+**Display settings** is a row in the top Settings menu, above Additional settings. It starts with presets. Press A on one to apply it. The sliders underneath update to match.
 
 - **Default** puts the picture back to the stock Flip values: backlight 10, brightness 7, contrast 10, saturation 14, hue 10.
+- **Dim** is a middle ground: backlight 4, brightness 7, contrast 6. Saturation and hue stay where they are.
 - **Dimmest** sets the backlight to its lowest step that still lights the panel, brightness to 8, and contrast to 2. Saturation and hue stay where they are. The lamp cannot go lower than that step without switching off.
+
+**Night light** sits under the presets. Left and right cycle **Off**, **On**, and **Auto**. Auto (the default) turns a warmer hue and a slightly lower saturation on from **Night starts** to **Night ends** (19:00–07:00 unless you change them). It uses the device clock, so set the timezone in spruce Settings if the switch happens at the wrong hour. Reboot once after installing so the timer is running; it keeps going after you launch a game. While night light is on you can still nudge Hue and Saturation; those become the night values until the next day.
 
 **E-Reader**
 
@@ -87,7 +90,7 @@ You need Windows, a spruceOS **4.6.0** card, and the card's volume name set to *
 3. Double-click `install.bat`.
 4. Type the numbers of the pieces you want, or `A` for all of them.
 5. Read the file list and type `y` to confirm.
-6. Eject the card, put it back in the handheld, and reboot if you installed the RetroAchievements piece. The picture pieces apply the next time a game starts. The E-Reader is ready the next time you open it.
+6. Eject the card, put it back in the handheld, and reboot if you installed the RetroAchievements, Saves, or Display piece. The picture pieces apply the next time a game starts. The E-Reader is ready the next time you open it.
 
 The installer copies each current file to a backup folder in your user profile (`spruce-patch-backup-<date>`) before it overwrites anything. To undo, copy those files back onto the card in the same folders.
 
