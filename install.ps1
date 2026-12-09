@@ -446,11 +446,15 @@ function Install-EreaderDictionaries([string]$Card) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = 'SilentlyContinue'
     $languages = [ordered]@{
-        'english'    = 'en-en'
-        'french'     = 'fr-en'
-        'portuguese' = 'pt-en'
-        'spanish'    = 'es-en'
-        'italian'    = 'it-en'
+        'english'             = 'en-en'
+        'french'              = 'fr-en'
+        'portuguese'          = 'pt-en'
+        'spanish'             = 'es-en'
+        'italian'             = 'it-en'
+        'english-portuguese'  = 'en-pt'
+        'english-french'      = 'en-fr'
+        'english-spanish'     = 'en-es'
+        'english-italian'     = 'en-it'
     }
     foreach ($lang in $languages.Keys) {
         $pair = $languages[$lang]

@@ -7,8 +7,10 @@ xxyzz (https://github.com/xxyzz/wiktionary_stardict) from the English Wiktionary
 (https://en.wiktionary.org). The build uses data extracted by wiktextract
 (https://github.com/tatuylonen/wiktextract) and published by Kaikki
 (https://kaikki.org). The English dictionary is English Wiktionary's English
-entries; the other dictionaries are the English Wiktionary's entries for each
-language, with English meanings.
+entries; the X-en dictionaries are the English Wiktionary's entries for each
+language, with English meanings; the en-X dictionaries (english-portuguese,
+english-french, english-spanish, english-italian) translate English words into
+that language.
 
 Wiktionary text is available under the Creative Commons Attribution-ShareAlike
 4.0 License (https://creativecommons.org/licenses/by-sa/4.0/) and the GNU Free
