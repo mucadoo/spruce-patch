@@ -1,4 +1,4 @@
-# Installs the chosen spruce patch pieces onto a spruceOS SD card.
+﻿# Installs the chosen spruce patch pieces onto a spruceOS SD card.
 # Run via install.bat (double-click) or: powershell -ExecutionPolicy Bypass -File install.ps1
 
 $ErrorActionPreference = 'Stop'
@@ -434,10 +434,12 @@ function Update-RetroAchievementsMode([string]$Card, [string]$BackupDir) {
     Write-Host "RetroAchievements is now $enabled and the mode $mode in the spruce settings."
 }
 
-# The E-Reader dictionaries are StarDict archives from the wiktionary_stardict release. They are too large
-# to ship in the patch, so each language is downloaded here and its StarDict files are kept on the card.
+# The E-Reader dictionaries are too large to ship in the patch, so they are downloaded here.
+# Monolingual / X→English StarDicts come from wiktionary_stardict; English→X bilinguals from
+# koreader-dicts (WordNet + Wiktionary), which cover common English headwords much better.
 function Install-EreaderDictionaries([string]$Card) {
-    $release = 'https://github.com/xxyzz/wiktionary_stardict/releases/download/20261128'
+    $wiktRelease = 'https://github.com/xxyzz/wiktionary_stardict/releases/download/20261128'
+    $koreaderRelease = 'https://github.com/DanielGregorini/koreader-dicts/releases/download/v1.3.0'
     $dictDir = Join-Path $Card 'App\PixelReader\resources\dictionary'
     $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
     if (-not (Test-Path -LiteralPath $tar)) {
@@ -445,19 +447,21 @@ function Install-EreaderDictionaries([string]$Card) {
     }
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = 'SilentlyContinue'
-    $languages = [ordered]@{
-        'english'             = 'en-en'
-        'french'              = 'fr-en'
-        'portuguese'          = 'pt-en'
-        'spanish'             = 'es-en'
-        'italian'             = 'it-en'
-        'english-portuguese'  = 'en-pt'
-        'english-french'      = 'en-fr'
-        'english-spanish'     = 'en-es'
-        'english-italian'     = 'en-it'
+    $monolingual = [ordered]@{
+        'english'    = 'en-en'
+        'french'     = 'fr-en'
+        'portuguese' = 'pt-en'
+        'spanish'    = 'es-en'
+        'italian'    = 'it-en'
     }
-    foreach ($lang in $languages.Keys) {
-        $pair = $languages[$lang]
+    $bilingual = [ordered]@{
+        'english-portuguese' = 'en-pt'
+        'english-french'     = 'en-fr'
+        'english-spanish'    = 'en-es'
+        'english-italian'    = 'en-it'
+    }
+    foreach ($lang in $monolingual.Keys) {
+        $pair = $monolingual[$lang]
         $target = Join-Path $dictDir $lang
         if (Test-Path -LiteralPath (Join-Path $target "$pair.idx")) {
             Write-Host "The $lang dictionary is already on the card."
@@ -468,12 +472,49 @@ function Install-EreaderDictionaries([string]$Card) {
         New-Item -ItemType Directory -Force -Path $work | Out-Null
         try {
             $archive = Join-Path $work "$pair.tar.zst"
-            Invoke-WebRequest -Uri "$release/$pair.tar.zst" -OutFile $archive -UseBasicParsing
+            Invoke-WebRequest -Uri "$wiktRelease/$pair.tar.zst" -OutFile $archive -UseBasicParsing
             & $tar -xf $archive -C $work
             if ($LASTEXITCODE -ne 0) { throw "Could not unpack the $lang dictionary." }
             New-Item -ItemType Directory -Force -Path $target | Out-Null
             foreach ($ext in '.ifo', '.idx', '.dict.dz', '.syn') {
                 $file = Join-Path $work "$pair$ext"
+                if (Test-Path -LiteralPath $file) { Copy-Item -LiteralPath $file -Destination $target -Force }
+            }
+        } finally {
+            Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+    foreach ($lang in $bilingual.Keys) {
+        $pair = $bilingual[$lang]
+        $target = Join-Path $dictDir $lang
+        $ifo = Join-Path $target "$pair.ifo"
+        $idx = Join-Path $target "$pair.idx"
+        $already = (Test-Path -LiteralPath $idx) -and (Test-Path -LiteralPath $ifo) -and (
+            (Get-Content -LiteralPath $ifo -Raw) -match 'author=koreader-dicts'
+        )
+        if ($already) {
+            Write-Host "The $lang dictionary is already on the card."
+            continue
+        }
+        Write-Step "Downloading the $lang dictionary ($pair)..."
+        $work = Join-Path ([System.IO.Path]::GetTempPath()) ('spruce-dict-' + [guid]::NewGuid().ToString())
+        New-Item -ItemType Directory -Force -Path $work | Out-Null
+        try {
+            $archive = Join-Path $work "$pair.zip"
+            Invoke-WebRequest -Uri "$koreaderRelease/$pair.zip" -OutFile $archive -UseBasicParsing
+            Expand-Archive -LiteralPath $archive -DestinationPath $work -Force
+            $source = Join-Path $work $pair
+            if (-not (Test-Path -LiteralPath (Join-Path $source "$pair.idx"))) {
+                throw "Could not unpack the $lang dictionary."
+            }
+            New-Item -ItemType Directory -Force -Path $target | Out-Null
+            Get-ChildItem -LiteralPath $target -Force -ErrorAction SilentlyContinue | Remove-Item -Force -Recurse
+            foreach ($ext in '.ifo', '.idx', '.dict.dz', '.syn') {
+                $file = Join-Path $source "$pair$ext"
+                if (Test-Path -LiteralPath $file) { Copy-Item -LiteralPath $file -Destination $target -Force }
+            }
+            foreach ($extra in 'LICENSE', 'ATTRIBUTION') {
+                $file = Join-Path $source $extra
                 if (Test-Path -LiteralPath $file) { Copy-Item -LiteralPath $file -Destination $target -Force }
             }
         } finally {

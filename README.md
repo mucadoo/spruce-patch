@@ -72,7 +72,7 @@ Nintendo DS and DSi stay off the games menu when the only file in the folder is 
 
 **E-Reader**
 
-Replaces the stock E-Reader with [Pixel Reader Plus](https://github.com/mucadoo/pixel-reader-plus), an offline reader for epub, Markdown and text books, with word lookup from offline dictionaries, highlights, bookmarks and reading stats. Books stay in `Roms/EBOOKS`, and highlights and the reading position are kept across installs. The features, buttons and dictionary details are in that project's README. The installer downloads the dictionaries (StarDict files for English, French, Portuguese, Spanish and Italian, plus English→Portuguese/French/Spanish/Italian, about 220 MB in all) from the [wiktionary_stardict release](https://github.com/xxyzz/wiktionary_stardict/releases/tag/20261128), so the computer needs an internet connection for this piece.
+Replaces the stock E-Reader with [Pixel Reader Plus](https://github.com/mucadoo/pixel-reader-plus), an offline reader for epub, Markdown and text books, with word lookup from offline dictionaries, highlights, bookmarks and reading stats. Books stay in `Roms/EBOOKS`, and highlights and the reading position are kept across installs. The features, buttons and dictionary details are in that project's README. The installer downloads the dictionaries (about 250 MB in all): monolingual / X→English StarDicts from the [wiktionary_stardict release](https://github.com/xxyzz/wiktionary_stardict/releases/tag/20261128), and English→Portuguese/French/Spanish/Italian from [koreader-dicts](https://github.com/DanielGregorini/koreader-dicts/releases/tag/v1.3.0). The computer needs an internet connection for this piece.
 
 **Hotkey list**
 
