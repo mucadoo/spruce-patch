@@ -28,8 +28,10 @@ DEFAULTS = {
     "end_hour": 7,
     "day_hue": 10,
     "day_saturation": 14,
-    "night_hue": 14,
-    "night_saturation": 11,
+    "day_brightness": 7,
+    "night_hue": 16,
+    "night_saturation": 8,
+    "night_brightness": 5,
     "active": False,
 }
 
@@ -54,8 +56,10 @@ def load_config():
     data["end_hour"] = clamp(data.get("end_hour", 7), 0, 23)
     data["day_hue"] = clamp(data.get("day_hue", 10), 0, 20)
     data["day_saturation"] = clamp(data.get("day_saturation", 14), 0, 20)
-    data["night_hue"] = clamp(data.get("night_hue", 14), 0, 20)
-    data["night_saturation"] = clamp(data.get("night_saturation", 11), 0, 20)
+    data["day_brightness"] = clamp(data.get("day_brightness", 7), 0, 20)
+    data["night_hue"] = clamp(data.get("night_hue", 16), 0, 20)
+    data["night_saturation"] = clamp(data.get("night_saturation", 8), 0, 20)
+    data["night_brightness"] = clamp(data.get("night_brightness", 5), 0, 20)
     data["active"] = bool(data.get("active", False))
     return data
 
@@ -94,12 +98,14 @@ def write_system(path, data):
 def current_levels(system):
     hue = clamp(system.get("hue", DEFAULTS["day_hue"]), 0, 20)
     sat = clamp(system.get("saturation", DEFAULTS["day_saturation"]), 0, 20)
-    return hue, sat
+    bright = clamp(system.get("brightness", DEFAULTS["day_brightness"]), 0, 20)
+    return hue, sat, bright
 
 
-def apply_hardware(hue, saturation):
+def apply_hardware(hue, saturation, brightness):
     hue = clamp(hue, 0, 20)
     saturation = clamp(saturation, 0, 20)
+    brightness = clamp(brightness, 0, 20)
     # Miyoo Flip / Rockchip DRM plane.
     try:
         subprocess.run(
@@ -114,28 +120,38 @@ def apply_hardware(hue, saturation):
             stderr=subprocess.DEVNULL,
             check=False,
         )
+        subprocess.run(
+            ["modetest", "-M", "rockchip", "-a", "-w", f"179:brightness:{brightness * 5}"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
     except OSError:
         pass
     # TrimUI color temperature uses the same config "hue" scale.
     temp_path = Path("/sys/devices/virtual/disp/disp/attr/color_temperature")
     sat_path = Path("/sys/devices/virtual/disp/disp/attr/enhance_saturation")
+    bright_path = Path("/sys/devices/virtual/disp/disp/attr/enhance_bright")
     try:
         if temp_path.is_file():
             temp_path.write_text(str((hue * 5) - 50), encoding="utf-8")
         if sat_path.is_file():
             sat_path.write_text(str(saturation * 5), encoding="utf-8")
+        if bright_path.is_file():
+            bright_path.write_text(str(brightness * 5), encoding="utf-8")
     except OSError:
         pass
 
 
-def apply_levels(hue, saturation):
+def apply_levels(hue, saturation, brightness):
     path = find_system_json()
     if path is not None:
         system = read_system(path)
         system["hue"] = clamp(hue, 0, 20)
         system["saturation"] = clamp(saturation, 0, 20)
+        system["brightness"] = clamp(brightness, 0, 20)
         write_system(path, system)
-    apply_hardware(hue, saturation)
+    apply_hardware(hue, saturation, brightness)
 
 
 def hour_now():
@@ -160,24 +176,29 @@ def should_be_night(cfg, hour=None):
 
 
 def sync(cfg=None):
-    """Apply day or night profile if the desired state changed."""
+    """Apply day or night profile. Re-applies when the desired state changes."""
     cfg = load_config() if cfg is None else cfg
     want_night = should_be_night(cfg)
     path = find_system_json()
     system = read_system(path) if path is not None else {}
-    hue, sat = current_levels(system) if system else (cfg["day_hue"], cfg["day_saturation"])
+    if system:
+        hue, sat, bright = current_levels(system)
+    else:
+        hue, sat, bright = cfg["day_hue"], cfg["day_saturation"], cfg["day_brightness"]
 
     if want_night and not cfg["active"]:
         cfg["day_hue"] = hue
         cfg["day_saturation"] = sat
-        apply_levels(cfg["night_hue"], cfg["night_saturation"])
+        cfg["day_brightness"] = bright
+        apply_levels(cfg["night_hue"], cfg["night_saturation"], cfg["night_brightness"])
         cfg["active"] = True
         save_config(cfg)
         return "night"
     if (not want_night) and cfg["active"]:
         cfg["night_hue"] = hue
         cfg["night_saturation"] = sat
-        apply_levels(cfg["day_hue"], cfg["day_saturation"])
+        cfg["night_brightness"] = bright
+        apply_levels(cfg["day_hue"], cfg["day_saturation"], cfg["day_brightness"])
         cfg["active"] = False
         save_config(cfg)
         return "day"

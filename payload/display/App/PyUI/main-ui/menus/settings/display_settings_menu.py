@@ -20,8 +20,10 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
         "end_hour": 7,
         "day_hue": 10,
         "day_saturation": 14,
-        "night_hue": 14,
-        "night_saturation": 11,
+        "day_brightness": 7,
+        "night_hue": 16,
+        "night_saturation": 8,
+        "night_brightness": 5,
         "active": False,
     }
 
@@ -47,8 +49,10 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
         data["end_hour"] = self._clamp(data.get("end_hour", 7), 0, 23)
         data["day_hue"] = self._clamp(data.get("day_hue", 10), 0, 20)
         data["day_saturation"] = self._clamp(data.get("day_saturation", 14), 0, 20)
-        data["night_hue"] = self._clamp(data.get("night_hue", 14), 0, 20)
-        data["night_saturation"] = self._clamp(data.get("night_saturation", 11), 0, 20)
+        data["day_brightness"] = self._clamp(data.get("day_brightness", 7), 0, 20)
+        data["night_hue"] = self._clamp(data.get("night_hue", 16), 0, 20)
+        data["night_saturation"] = self._clamp(data.get("night_saturation", 8), 0, 20)
+        data["night_brightness"] = self._clamp(data.get("night_brightness", 5), 0, 20)
         data["active"] = bool(data.get("active", False))
         return data
 
@@ -77,35 +81,57 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
             return start <= hour < end
         return hour >= start or hour < end
 
-    def _apply_hue_sat(self, hue, saturation):
-        self._apply_display({
-            "hue": self._clamp(hue, 0, 20),
-            "saturation": self._clamp(saturation, 0, 20),
-        })
-
-    def _sync_night(self, cfg=None):
-        cfg = self._load_night() if cfg is None else cfg
-        want = self._night_wanted(cfg)
+    def _read_picture(self, cfg):
         device = Device.get_device()
         try:
             hue = int(device.hue())
+        except Exception:
+            hue = cfg["day_hue"]
+        try:
             sat = int(device.saturation())
         except Exception:
-            hue, sat = cfg["day_hue"], cfg["day_saturation"]
-        if want and not cfg["active"]:
-            cfg["day_hue"] = hue
-            cfg["day_saturation"] = sat
-            self._apply_hue_sat(cfg["night_hue"], cfg["night_saturation"])
-            cfg["active"] = True
-            self._save_night(cfg)
-        elif (not want) and cfg["active"]:
-            cfg["night_hue"] = hue
-            cfg["night_saturation"] = sat
-            self._apply_hue_sat(cfg["day_hue"], cfg["day_saturation"])
-            cfg["active"] = False
-            self._save_night(cfg)
+            sat = cfg["day_saturation"]
+        try:
+            bright = int(device.brightness())
+        except Exception:
+            bright = cfg["day_brightness"]
+        return hue, sat, bright
+
+    def _apply_night_picture(self, cfg, night):
+        if night:
+            self._apply_display({
+                "hue": cfg["night_hue"],
+                "saturation": cfg["night_saturation"],
+                "brightness": cfg["night_brightness"],
+            })
         else:
-            self._save_night(cfg)
+            self._apply_display({
+                "hue": cfg["day_hue"],
+                "saturation": cfg["day_saturation"],
+                "brightness": cfg["day_brightness"],
+            })
+
+    def _sync_night(self, cfg=None):
+        # Always re-apply the matching profile so On/Off is visible even when
+        # Auto already matched the clock and "active" did not flip.
+        cfg = self._load_night() if cfg is None else cfg
+        want = self._night_wanted(cfg)
+        hue, sat, bright = self._read_picture(cfg)
+        if want:
+            if not cfg["active"]:
+                cfg["day_hue"] = hue
+                cfg["day_saturation"] = sat
+                cfg["day_brightness"] = bright
+            self._apply_night_picture(cfg, True)
+            cfg["active"] = True
+        else:
+            if cfg["active"]:
+                cfg["night_hue"] = hue
+                cfg["night_saturation"] = sat
+                cfg["night_brightness"] = bright
+            self._apply_night_picture(cfg, False)
+            cfg["active"] = False
+        self._save_night(cfg)
 
     def night_light_adjust(self, input: ControllerInput):
         if input not in (
@@ -119,9 +145,13 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
         cfg = self._load_night()
         order = ["off", "on", "auto"]
         try:
-            cfg["mode"] = order[(order.index(cfg["mode"]) + 1) % len(order)]
+            at = order.index(cfg["mode"])
         except ValueError:
-            cfg["mode"] = "auto"
+            at = 0
+        if input in (ControllerInput.DPAD_LEFT, ControllerInput.L1):
+            cfg["mode"] = order[(at - 1) % len(order)]
+        else:
+            cfg["mode"] = order[(at + 1) % len(order)]
         self._sync_night(cfg)
 
     def night_start_adjust(self, input: ControllerInput):
