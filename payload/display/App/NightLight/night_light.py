@@ -29,7 +29,8 @@ DEFAULTS = {
     "day_hue": 10,
     "day_saturation": 14,
     "day_brightness": 7,
-    "night_hue": 16,
+    # On Flip, lower hue reads warmer than the stock 10; higher looks cooler.
+    "night_hue": 4,
     "night_saturation": 8,
     "night_brightness": 5,
     "active": False,
@@ -57,7 +58,7 @@ def load_config():
     data["day_hue"] = clamp(data.get("day_hue", 10), 0, 20)
     data["day_saturation"] = clamp(data.get("day_saturation", 14), 0, 20)
     data["day_brightness"] = clamp(data.get("day_brightness", 7), 0, 20)
-    data["night_hue"] = clamp(data.get("night_hue", 16), 0, 20)
+    data["night_hue"] = clamp(data.get("night_hue", 4), 0, 20)
     data["night_saturation"] = clamp(data.get("night_saturation", 8), 0, 20)
     data["night_brightness"] = clamp(data.get("night_brightness", 5), 0, 20)
     data["active"] = bool(data.get("active", False))

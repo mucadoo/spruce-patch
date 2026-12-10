@@ -21,7 +21,8 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
         "day_hue": 10,
         "day_saturation": 14,
         "day_brightness": 7,
-        "night_hue": 16,
+        # On Flip, lower hue reads warmer than the stock 10; higher looks cooler.
+        "night_hue": 4,
         "night_saturation": 8,
         "night_brightness": 5,
         "active": False,
@@ -50,7 +51,7 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
         data["day_hue"] = self._clamp(data.get("day_hue", 10), 0, 20)
         data["day_saturation"] = self._clamp(data.get("day_saturation", 14), 0, 20)
         data["day_brightness"] = self._clamp(data.get("day_brightness", 7), 0, 20)
-        data["night_hue"] = self._clamp(data.get("night_hue", 16), 0, 20)
+        data["night_hue"] = self._clamp(data.get("night_hue", 4), 0, 20)
         data["night_saturation"] = self._clamp(data.get("night_saturation", 8), 0, 20)
         data["night_brightness"] = self._clamp(data.get("night_brightness", 5), 0, 20)
         data["active"] = bool(data.get("active", False))
