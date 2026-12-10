@@ -1,6 +1,7 @@
 
+import json
 import os
-import subprocess
+import time
 
 from controller.controller_inputs import ControllerInput
 from devices.device import Device
@@ -11,55 +12,135 @@ from views.grid_or_list_entry import GridOrListEntry
 from menus.language.language import Language
 
 class DisplaySettingsMenu(settings_menu.SettingsMenu):
+    # Kept in-process: spawning another Python from PyUI freezes the menu on Flip.
+    NIGHT_CONFIG = "/mnt/SDCARD/Saves/spruce/night-light.json"
+    NIGHT_DEFAULTS = {
+        "mode": "auto",
+        "start_hour": 19,
+        "end_hour": 7,
+        "day_hue": 10,
+        "day_saturation": 14,
+        "night_hue": 14,
+        "night_saturation": 11,
+        "active": False,
+    }
+
     def __init__(self):
         super().__init__()
-        self._night_script = "/mnt/SDCARD/App/NightLight/night_light.py"
 
-    def _night_python(self):
-        for path in (
-            "/mnt/SDCARD/spruce/flip/bin/python3.10",
-            "/mnt/SDCARD/spruce/bin64/python/bin/python3",
-            "/mnt/SDCARD/spruce/bin/python/bin/python3",
-        ):
-            if os.path.isfile(path):
-                return path
-        return "python3"
+    def _clamp(self, value, lo, hi):
+        return max(lo, min(hi, int(value)))
 
-    def _night_run(self, *args):
-        if not os.path.isfile(self._night_script):
-            return ""
+    def _load_night(self):
+        data = dict(self.NIGHT_DEFAULTS)
         try:
-            out = subprocess.check_output(
-                [self._night_python(), self._night_script, *args],
-                stderr=subprocess.DEVNULL,
-                text=True,
-                timeout=5,
-            )
-            return (out or "").strip().splitlines()[-1] if out else ""
-        except (OSError, subprocess.SubprocessError):
-            return ""
+            with open(self.NIGHT_CONFIG, "r", encoding="utf-8") as fh:
+                loaded = json.load(fh)
+            if isinstance(loaded, dict):
+                data.update(loaded)
+        except (OSError, ValueError, TypeError):
+            pass
+        data["mode"] = str(data.get("mode", "auto")).lower()
+        if data["mode"] not in ("off", "on", "auto"):
+            data["mode"] = "auto"
+        data["start_hour"] = self._clamp(data.get("start_hour", 19), 0, 23)
+        data["end_hour"] = self._clamp(data.get("end_hour", 7), 0, 23)
+        data["day_hue"] = self._clamp(data.get("day_hue", 10), 0, 20)
+        data["day_saturation"] = self._clamp(data.get("day_saturation", 14), 0, 20)
+        data["night_hue"] = self._clamp(data.get("night_hue", 14), 0, 20)
+        data["night_saturation"] = self._clamp(data.get("night_saturation", 11), 0, 20)
+        data["active"] = bool(data.get("active", False))
+        return data
+
+    def _save_night(self, data):
+        folder = os.path.dirname(self.NIGHT_CONFIG)
+        try:
+            os.makedirs(folder, exist_ok=True)
+            with open(self.NIGHT_CONFIG, "w", encoding="utf-8") as fh:
+                json.dump(data, fh, indent=2)
+                fh.write("\n")
+        except OSError:
+            pass
+
+    def _night_wanted(self, cfg):
+        mode = cfg["mode"]
+        if mode == "off":
+            return False
+        if mode == "on":
+            return True
+        hour = time.localtime().tm_hour
+        start = cfg["start_hour"]
+        end = cfg["end_hour"]
+        if start == end:
+            return True
+        if start < end:
+            return start <= hour < end
+        return hour >= start or hour < end
+
+    def _apply_hue_sat(self, hue, saturation):
+        self._apply_display({
+            "hue": self._clamp(hue, 0, 20),
+            "saturation": self._clamp(saturation, 0, 20),
+        })
+
+    def _sync_night(self, cfg=None):
+        cfg = self._load_night() if cfg is None else cfg
+        want = self._night_wanted(cfg)
+        device = Device.get_device()
+        try:
+            hue = int(device.hue())
+            sat = int(device.saturation())
+        except Exception:
+            hue, sat = cfg["day_hue"], cfg["day_saturation"]
+        if want and not cfg["active"]:
+            cfg["day_hue"] = hue
+            cfg["day_saturation"] = sat
+            self._apply_hue_sat(cfg["night_hue"], cfg["night_saturation"])
+            cfg["active"] = True
+            self._save_night(cfg)
+        elif (not want) and cfg["active"]:
+            cfg["night_hue"] = hue
+            cfg["night_saturation"] = sat
+            self._apply_hue_sat(cfg["day_hue"], cfg["day_saturation"])
+            cfg["active"] = False
+            self._save_night(cfg)
+        else:
+            self._save_night(cfg)
 
     def night_light_adjust(self, input: ControllerInput):
-        if input in (
+        if input not in (
             ControllerInput.DPAD_LEFT,
             ControllerInput.DPAD_RIGHT,
             ControllerInput.L1,
             ControllerInput.R1,
             ControllerInput.A,
         ):
-            self._night_run("cycle")
+            return
+        cfg = self._load_night()
+        order = ["off", "on", "auto"]
+        try:
+            cfg["mode"] = order[(order.index(cfg["mode"]) + 1) % len(order)]
+        except ValueError:
+            cfg["mode"] = "auto"
+        self._sync_night(cfg)
 
     def night_start_adjust(self, input: ControllerInput):
+        cfg = self._load_night()
         if input in (ControllerInput.DPAD_LEFT, ControllerInput.L1):
-            self._night_run("start", "-")
+            cfg["start_hour"] = (cfg["start_hour"] - 1) % 24
+            self._sync_night(cfg)
         elif input in (ControllerInput.DPAD_RIGHT, ControllerInput.R1):
-            self._night_run("start", "+")
+            cfg["start_hour"] = (cfg["start_hour"] + 1) % 24
+            self._sync_night(cfg)
 
     def night_end_adjust(self, input: ControllerInput):
+        cfg = self._load_night()
         if input in (ControllerInput.DPAD_LEFT, ControllerInput.L1):
-            self._night_run("end", "-")
+            cfg["end_hour"] = (cfg["end_hour"] - 1) % 24
+            self._sync_night(cfg)
         elif input in (ControllerInput.DPAD_RIGHT, ControllerInput.R1):
-            self._night_run("end", "+")
+            cfg["end_hour"] = (cfg["end_hour"] + 1) % 24
+            self._sync_night(cfg)
 
     def brightness_adjust(self, input: ControllerInput):
         if(ControllerInput.DPAD_LEFT == input or ControllerInput.L1 == input):
@@ -190,43 +271,42 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
                     )
             )
 
-        if os.path.isfile(self._night_script):
-            night_status = self._night_run("status") or "Auto"
-            night_mode = (self._night_run("mode") or "auto").lower()
+        night = self._load_night()
+        night_label = {"off": "Off", "on": "On", "auto": "Auto"}.get(night["mode"], "Auto")
+        option_list.append(
+                GridOrListEntry(
+                        primary_text="Night light",
+                        value_text="<    " + night_label + "    >",
+                        image_path=None,
+                        image_path_selected=None,
+                        description="Warmer hue after dark. Auto follows the clock (set the timezone in Settings).",
+                        icon=None,
+                        value=self.night_light_adjust
+                    )
+            )
+        if night["mode"] == "auto":
             option_list.append(
                     GridOrListEntry(
-                            primary_text="Night light",
-                            value_text="<    " + night_status + "    >",
+                            primary_text="Night starts",
+                            value_text="<    " + f"{night['start_hour']:02d}:00" + "    >",
                             image_path=None,
                             image_path_selected=None,
-                            description="Warmer hue after dark. Auto follows the clock (set the timezone in Settings).",
+                            description="Hour when Auto turns night light on (device clock).",
                             icon=None,
-                            value=self.night_light_adjust
+                            value=self.night_start_adjust
                         )
                 )
-            if night_mode == "auto":
-                option_list.append(
-                        GridOrListEntry(
-                                primary_text="Night starts",
-                                value_text="<    " + (self._night_run("start_hour") or "19:00") + "    >",
-                                image_path=None,
-                                image_path_selected=None,
-                                description="Hour when Auto turns night light on (device clock).",
-                                icon=None,
-                                value=self.night_start_adjust
-                            )
-                    )
-                option_list.append(
-                        GridOrListEntry(
-                                primary_text="Night ends",
-                                value_text="<    " + (self._night_run("end_hour") or "07:00") + "    >",
-                                image_path=None,
-                                image_path_selected=None,
-                                description="Hour when Auto turns night light off (device clock).",
-                                icon=None,
-                                value=self.night_end_adjust
-                            )
-                    )
+            option_list.append(
+                    GridOrListEntry(
+                            primary_text="Night ends",
+                            value_text="<    " + f"{night['end_hour']:02d}:00" + "    >",
+                            image_path=None,
+                            image_path_selected=None,
+                            description="Hour when Auto turns night light off (device clock).",
+                            icon=None,
+                            value=self.night_end_adjust
+                        )
+                )
 
         option_list.append(
                 GridOrListEntry(
