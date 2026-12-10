@@ -40,7 +40,11 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
             with open(self.NIGHT_CONFIG, "r", encoding="utf-8") as fh:
                 loaded = json.load(fh)
             if isinstance(loaded, dict):
-                data.update(loaded)
+                # Only schedule/mode are user state. Picture levels stay fixed so
+                # earlier toggles cannot collapse day and night into the same look.
+                for key in ("mode", "start_hour", "end_hour", "active"):
+                    if key in loaded:
+                        data[key] = loaded[key]
         except (OSError, ValueError, TypeError):
             pass
         data["mode"] = str(data.get("mode", "auto")).lower()
@@ -48,12 +52,11 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
             data["mode"] = "auto"
         data["start_hour"] = self._clamp(data.get("start_hour", 19), 0, 23)
         data["end_hour"] = self._clamp(data.get("end_hour", 7), 0, 23)
-        data["day_hue"] = self._clamp(data.get("day_hue", 10), 0, 20)
-        data["day_saturation"] = self._clamp(data.get("day_saturation", 14), 0, 20)
-        data["day_brightness"] = self._clamp(data.get("day_brightness", 7), 0, 20)
-        data["night_hue"] = self._clamp(data.get("night_hue", 4), 0, 20)
-        data["night_saturation"] = self._clamp(data.get("night_saturation", 8), 0, 20)
-        data["night_brightness"] = self._clamp(data.get("night_brightness", 5), 0, 20)
+        for key in (
+            "day_hue", "day_saturation", "day_brightness",
+            "night_hue", "night_saturation", "night_brightness",
+        ):
+            data[key] = self.NIGHT_DEFAULTS[key]
         data["active"] = bool(data.get("active", False))
         return data
 
@@ -61,8 +64,15 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
         folder = os.path.dirname(self.NIGHT_CONFIG)
         try:
             os.makedirs(folder, exist_ok=True)
+            # Persist schedule only; picture profiles are constants in code.
+            slim = {
+                "mode": data["mode"],
+                "start_hour": data["start_hour"],
+                "end_hour": data["end_hour"],
+                "active": bool(data["active"]),
+            }
             with open(self.NIGHT_CONFIG, "w", encoding="utf-8") as fh:
-                json.dump(data, fh, indent=2)
+                json.dump(slim, fh, indent=2)
                 fh.write("\n")
         except OSError:
             pass
@@ -82,22 +92,6 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
             return start <= hour < end
         return hour >= start or hour < end
 
-    def _read_picture(self, cfg):
-        device = Device.get_device()
-        try:
-            hue = int(device.hue())
-        except Exception:
-            hue = cfg["day_hue"]
-        try:
-            sat = int(device.saturation())
-        except Exception:
-            sat = cfg["day_saturation"]
-        try:
-            bright = int(device.brightness())
-        except Exception:
-            bright = cfg["day_brightness"]
-        return hue, sat, bright
-
     def _apply_night_picture(self, cfg, night):
         if night:
             self._apply_display({
@@ -113,25 +107,12 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
             })
 
     def _sync_night(self, cfg=None):
-        # Always re-apply the matching profile so On/Off is visible even when
-        # Auto already matched the clock and "active" did not flip.
+        # Fixed day vs night pictures every time — never copy the live slider
+        # values into the other profile (that made On/Off identical).
         cfg = self._load_night() if cfg is None else cfg
         want = self._night_wanted(cfg)
-        hue, sat, bright = self._read_picture(cfg)
-        if want:
-            if not cfg["active"]:
-                cfg["day_hue"] = hue
-                cfg["day_saturation"] = sat
-                cfg["day_brightness"] = bright
-            self._apply_night_picture(cfg, True)
-            cfg["active"] = True
-        else:
-            if cfg["active"]:
-                cfg["night_hue"] = hue
-                cfg["night_saturation"] = sat
-                cfg["night_brightness"] = bright
-            self._apply_night_picture(cfg, False)
-            cfg["active"] = False
+        self._apply_night_picture(cfg, want)
+        cfg["active"] = want
         self._save_night(cfg)
 
     def night_light_adjust(self, input: ControllerInput):

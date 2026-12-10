@@ -47,7 +47,9 @@ def load_config():
         try:
             loaded = json.loads(CONFIG.read_text(encoding="utf-8"))
             if isinstance(loaded, dict):
-                data.update(loaded)
+                for key in ("mode", "start_hour", "end_hour", "active"):
+                    if key in loaded:
+                        data[key] = loaded[key]
         except (OSError, ValueError, TypeError):
             pass
     data["mode"] = str(data.get("mode", "auto")).lower()
@@ -55,19 +57,24 @@ def load_config():
         data["mode"] = "auto"
     data["start_hour"] = clamp(data.get("start_hour", 19), 0, 23)
     data["end_hour"] = clamp(data.get("end_hour", 7), 0, 23)
-    data["day_hue"] = clamp(data.get("day_hue", 10), 0, 20)
-    data["day_saturation"] = clamp(data.get("day_saturation", 14), 0, 20)
-    data["day_brightness"] = clamp(data.get("day_brightness", 7), 0, 20)
-    data["night_hue"] = clamp(data.get("night_hue", 4), 0, 20)
-    data["night_saturation"] = clamp(data.get("night_saturation", 8), 0, 20)
-    data["night_brightness"] = clamp(data.get("night_brightness", 5), 0, 20)
+    for key in (
+        "day_hue", "day_saturation", "day_brightness",
+        "night_hue", "night_saturation", "night_brightness",
+    ):
+        data[key] = DEFAULTS[key]
     data["active"] = bool(data.get("active", False))
     return data
 
 
 def save_config(data):
     CONFIG.parent.mkdir(parents=True, exist_ok=True)
-    CONFIG.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    slim = {
+        "mode": data["mode"],
+        "start_hour": data["start_hour"],
+        "end_hour": data["end_hour"],
+        "active": bool(data["active"]),
+    }
+    CONFIG.write_text(json.dumps(slim, indent=2) + "\n", encoding="utf-8")
 
 
 def find_system_json():
@@ -177,28 +184,15 @@ def should_be_night(cfg, hour=None):
 
 
 def sync(cfg=None):
-    """Apply day or night profile. Re-applies when the desired state changes."""
+    """Apply fixed day or night profile when the desired state changes."""
     cfg = load_config() if cfg is None else cfg
     want_night = should_be_night(cfg)
-    path = find_system_json()
-    system = read_system(path) if path is not None else {}
-    if system:
-        hue, sat, bright = current_levels(system)
-    else:
-        hue, sat, bright = cfg["day_hue"], cfg["day_saturation"], cfg["day_brightness"]
-
     if want_night and not cfg["active"]:
-        cfg["day_hue"] = hue
-        cfg["day_saturation"] = sat
-        cfg["day_brightness"] = bright
         apply_levels(cfg["night_hue"], cfg["night_saturation"], cfg["night_brightness"])
         cfg["active"] = True
         save_config(cfg)
         return "night"
     if (not want_night) and cfg["active"]:
-        cfg["night_hue"] = hue
-        cfg["night_saturation"] = sat
-        cfg["night_brightness"] = bright
         apply_levels(cfg["day_hue"], cfg["day_saturation"], cfg["day_brightness"])
         cfg["active"] = False
         save_config(cfg)
