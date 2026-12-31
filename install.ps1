@@ -497,6 +497,7 @@ function Install-EreaderDictionaries([string]$Card) {
         'english-spanish'    = 'en-es'
         'english-italian'    = 'en-it'
         'french-portuguese'  = 'fr-pt'
+        'french-english'     = 'fr-en'
     }
     foreach ($lang in $monolingual.Keys) {
         $pair = $monolingual[$lang]
