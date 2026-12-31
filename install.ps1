@@ -471,11 +471,12 @@ function Update-RetroAchievementsMode([string]$Card, [string]$BackupDir) {
 }
 
 # The E-Reader dictionaries are too large to ship in the patch, so they are downloaded here.
-# Monolingual / X→English StarDicts come from wiktionary_stardict; English→X bilinguals from
-# koreader-dicts (WordNet + Wiktionary), which cover common English headwords much better.
+# Monolingual / X→English StarDicts come from wiktionary_stardict; English→X and French→Portuguese
+# bilinguals from koreader-dicts (WordNet + Wiktionary), which cover common headwords much better.
 function Install-EreaderDictionaries([string]$Card) {
     $wiktRelease = 'https://github.com/xxyzz/wiktionary_stardict/releases/download/20261128'
-    $koreaderRelease = 'https://github.com/DanielGregorini/koreader-dicts/releases/download/v1.3.0'
+    $koreaderRelease = 'https://github.com/DanielGregorini/koreader-dicts/releases/download/v1.5.0'
+    $koreaderStamp = 'koreader-dicts v1.5.0'
     $dictDir = Join-Path $Card 'App\PixelReader\resources\dictionary'
     $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
     if (-not (Test-Path -LiteralPath $tar)) {
@@ -495,6 +496,7 @@ function Install-EreaderDictionaries([string]$Card) {
         'english-french'     = 'en-fr'
         'english-spanish'    = 'en-es'
         'english-italian'    = 'en-it'
+        'french-portuguese'  = 'fr-pt'
     }
     foreach ($lang in $monolingual.Keys) {
         $pair = $monolingual[$lang]
@@ -525,8 +527,11 @@ function Install-EreaderDictionaries([string]$Card) {
         $target = Join-Path $dictDir $lang
         $ifo = Join-Path $target "$pair.ifo"
         $idx = Join-Path $target "$pair.idx"
+        $stampFile = Join-Path $target 'SOURCE'
         $already = (Test-Path -LiteralPath $idx) -and (Test-Path -LiteralPath $ifo) -and (
             (Get-Content -LiteralPath $ifo -Raw) -match 'author=koreader-dicts'
+        ) -and (Test-Path -LiteralPath $stampFile) -and (
+            (Get-Content -LiteralPath $stampFile -Raw).Trim() -eq $koreaderStamp
         )
         if ($already) {
             Write-Host "The $lang dictionary is already on the card."
@@ -553,6 +558,7 @@ function Install-EreaderDictionaries([string]$Card) {
                 $file = Join-Path $source $extra
                 if (Test-Path -LiteralPath $file) { Copy-Item -LiteralPath $file -Destination $target -Force }
             }
+            Set-Content -LiteralPath (Join-Path $target 'SOURCE') -Value $koreaderStamp -Encoding ascii
         } finally {
             Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
         }
